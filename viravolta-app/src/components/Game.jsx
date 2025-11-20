@@ -21,6 +21,7 @@ const Game = () => {
     const [rolling, setRolling] = useState(false);
     const [gameStarted, setGameStarted] = useState(false);
     const [parityRequirement, setParityRequirement] = useState(null); // 'PAR' | 'ÍMPAR' | null
+    const [colorRequirement, setColorRequirement] = useState(null); // 'red' | 'green' | null
     const [playDirection, setPlayDirection] = useState(1); // 1 = normal, -1 = reversed
     const [showParityModal, setShowParityModal] = useState(false);
     const [pendingCard, setPendingCard] = useState(null);
@@ -115,6 +116,7 @@ const Game = () => {
         setMessage('Role o dado!');
         setGameStarted(true);
         setParityRequirement(null);
+        setColorRequirement(null);
         setPlayDirection(1);
         setShowParityModal(false);
         setPendingCard(null);
@@ -123,7 +125,14 @@ const Game = () => {
     const rollDice = () => {
         if (rolling || diceResult || currentPlayer !== 'player') return;
 
-        // If there's a parity requirement from a special card, skip dice roll
+        // If there's a color requirement from a special card, skip dice roll
+        if (colorRequirement) {
+            const colorText = colorRequirement === 'red' ? 'VERMELHA' : 'VERDE';
+            setMessage(`Jogue uma carta ${colorText}.`);
+            return;
+        }
+
+        // If there's a parity requirement from reverse card
         if (parityRequirement) {
             setMessage(`Jogue uma carta ${parityRequirement}.`);
             return;
@@ -150,17 +159,21 @@ const Game = () => {
 
         if (card.type === 'action' || card.type === 'symbol') {
             return true;
-            // dasdaw
         }
 
         // Number cards validation - must match color AND follow rule
         if (card.type === 'number') {
-            // First check color match
+            // If there's a color requirement (from previous special card), must match that color
+            if (colorRequirement) {
+                return card.color === colorRequirement;
+            }
+
+            // First check color match with top card
             if (card.color !== topCard.color) {
                 return false;
             }
 
-            // If there's a parity requirement (from previous special card)
+            // If there's a parity requirement (from previous reverse card)
             if (parityRequirement) {
                 const cardParity = card.value % 2 === 0 ? 'PAR' : 'ÍMPAR';
                 return cardParity === parityRequirement;
@@ -218,19 +231,22 @@ const Game = () => {
             return;
         }
 
-        // Number card played - clear parity requirement
+        // Number card played - clear parity and color requirements
         setParityRequirement(null);
+        setColorRequirement(null);
         setDiceResult(null);
         setCurrentPlayer('opponent');
         setTimeout(() => opponentTurn(), 1500);
     };
 
-    const handleParitySelection = (parity) => {
+    const handleColorSelection = (color) => {
         setShowParityModal(false);
-        setParityRequirement(parity);
+        setColorRequirement(color);
 
         const card = pendingCard;
         setPendingCard(null);
+
+        const colorText = color === 'red' ? 'VERMELHA' : 'VERDE';
 
         // Handle action cards (draw cards)
         if (card.type === 'action') {
@@ -240,9 +256,9 @@ const Game = () => {
                 if (deck.length > 0) newOpponent.push(deck.pop());
             }
             setOpponentHand(newOpponent);
-            setMessage(`Oponente comprou ${amount} carta(s)! Próxima: ${parity}`);
+            setMessage(`Oponente comprou ${amount} carta(s)! Próxima: ${colorText}`);
         } else {
-            setMessage(`Próxima carta: ${parity}`);
+            setMessage(`Próxima carta: ${colorText}`);
         }
 
         setDiceResult(null);
@@ -260,6 +276,7 @@ const Game = () => {
         setMessage('Você comprou uma carta');
         setDiceResult(null);
         setParityRequirement(null);
+        setColorRequirement(null);
         setCurrentPlayer('opponent');
         setTimeout(() => opponentTurn(), 1500);
     };
@@ -270,9 +287,9 @@ const Game = () => {
         setMessage('Turno do oponente...');
 
         setTimeout(() => {
-            // If there's a parity requirement, skip dice roll
+            // If there's a parity/color requirement, skip dice roll
             let result = null;
-            if (!parityRequirement) {
+            if (!parityRequirement && !colorRequirement) {
                 result = ['>', '<', '='][Math.floor(Math.random() * 3)];
                 setDiceResult(result);
             }
@@ -299,8 +316,12 @@ const Game = () => {
                     }
                     // Number cards
                     else if (card.type === 'number') {
-                        // Check color match first
-                        if (card.color !== topCard.color) {
+                        // If there's a color requirement, check that first
+                        if (colorRequirement) {
+                            canPlay = card.color === colorRequirement;
+                        }
+                        // Otherwise check color match with top card
+                        else if (card.color !== topCard.color) {
                             canPlay = false;
                         } else if (parityRequirement) {
                             const cardParity = card.value % 2 === 0 ? 'PAR' : 'ÍMPAR';
@@ -326,9 +347,11 @@ const Game = () => {
 
                         // Handle special cards
                         if (card.type === 'symbol' || card.type === 'action') {
-                            // Opponent randomly chooses parity
-                            const randomParity = Math.random() > 0.5 ? 'PAR' : 'ÍMPAR';
-                            setParityRequirement(randomParity);
+                            // Opponent randomly chooses color only
+                            const randomColor = Math.random() > 0.5 ? 'red' : 'green';
+                            setColorRequirement(randomColor);
+
+                            const colorText = randomColor === 'red' ? 'VERMELHA' : 'VERDE';
 
                             if (card.type === 'action') {
                                 const amount = parseInt(card.value.replace('+', ''));
@@ -337,9 +360,9 @@ const Game = () => {
                                     if (deck.length > 0) newPlayer.push(deck.pop());
                                 }
                                 setPlayerHand(newPlayer);
-                                setMessage(`Você comprou ${amount} carta(s)! Próxima: ${randomParity}`);
+                                setMessage(`Você comprou ${amount} carta(s)! Próxima: ${colorText}`);
                             } else {
-                                setMessage(`Oponente jogou. Próxima: ${randomParity}`);
+                                setMessage(`Oponente jogou. Próxima: ${colorText}`);
                             }
                         } else if (card.type === 'reverse') {
                             setPlayDirection(playDirection * -1);
@@ -347,8 +370,9 @@ const Game = () => {
                             setParityRequirement(parity);
                             setMessage(`Direção invertida! Próxima carta: ${parity}`);
                         } else {
-                            // Number card - clear parity
+                            // Number card - clear parity and color
                             setParityRequirement(null);
+                            setColorRequirement(null);
                         }
 
                         played = true;
@@ -365,31 +389,23 @@ const Game = () => {
 
                 setDiceResult(null);
                 setCurrentPlayer('player');
-                setTimeout(() => setMessage(parityRequirement ? `Seu turno! Jogue ${parityRequirement}` : 'Seu turno! Role o dado.'), 1000);
+                const colorText = colorRequirement === 'red' ? 'VERMELHA' : colorRequirement === 'green' ? 'VERDE' : '';
+                const parityText = parityRequirement || '';
+                const requirementText = colorText || parityText ? `Jogue ${parityText} ${colorText}`.trim() : 'Role o dado.';
+                setTimeout(() => setMessage(`Seu turno! ${requirementText}`), 1000);
             }, 1000);
         }, 1000);
     };
 
     return (
         <div className="game-container">
-            <h1 className="game-title">
-                🐊 ViraVolta 🐊
-            </h1>
 
-            <p className="game-subtitle">
-                Jogo inclusivo com LIBRAS • Matemática I
-            </p>
 
             <div className="game-board">
                 <div className="game-header">
                     <div className="stat-box">
                         <h3 className="stat-title">Monte</h3>
                         <div className="stat-value">{deck.length}</div>
-                    </div>
-
-                    {/* Jacaré Zezé */}
-                    <div className="zeze-container">
-                        🐊
                     </div>
 
                     <div className="stat-box">
@@ -495,7 +511,7 @@ const Game = () => {
                     </button>
                     <button
                         onClick={drawCard}
-                        disabled={!diceResult || currentPlayer !== 'player' || !gameStarted}
+                        disabled={(!diceResult && !parityRequirement) || currentPlayer !== 'player' || !gameStarted}
                         className="btn btn-draw"
                     >
                         🃏 Comprar Carta
@@ -518,19 +534,19 @@ const Game = () => {
                     zIndex: 1000
                 }}>
                     <div style={{
-                        background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                        background: 'black',
                         padding: '40px',
                         borderRadius: '20px',
                         textAlign: 'center',
                         boxShadow: '0 10px 40px rgba(0,0,0,0.5)',
                         border: '3px solid rgba(255,255,255,0.3)'
                     }}>
-                        <h2 style={{ marginBottom: '20px', fontSize: '2em' }}>
-                            Escolha a próxima regra
+                        <h2 style={{ marginBottom: '15px', fontSize: '1.5em' }}>
+                            Escolha a cor
                         </h2>
-                        <div style={{ display: 'flex', gap: '20px' }}>
+                        <div style={{ display: 'flex', gap: '20px', justifyContent: 'center' }}>
                             <button
-                                onClick={() => handleParitySelection('PAR')}
+                                onClick={() => handleColorSelection('red')}
                                 className="btn"
                                 style={{
                                     background: 'linear-gradient(135deg, #e74c3c, #c0392b)',
@@ -539,19 +555,19 @@ const Game = () => {
                                     cursor: 'pointer'
                                 }}
                             >
-                                PAR
+                                🔴 VERMELHO
                             </button>
                             <button
-                                onClick={() => handleParitySelection('ÍMPAR')}
+                                onClick={() => handleColorSelection('green')}
                                 className="btn"
                                 style={{
-                                    background: 'linear-gradient(135deg, #2ecc71, #27ae60)',
+                                    background: 'linear-gradient(135deg, #27ae60, #229954)',
                                     padding: '20px 40px',
                                     fontSize: '1.5em',
                                     cursor: 'pointer'
                                 }}
                             >
-                                ÍMPAR
+                                🟢 VERDE
                             </button>
                         </div>
                     </div>

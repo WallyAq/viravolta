@@ -14,7 +14,6 @@ const Card = ({ card = {}, onClick, small, disabled, isBack }) => {
           height: `${height}px`,
         }}
       >
-        <div className="card-indicator" />
         <div className={`card-back-icon ${small ? 'small' : ''}`}>🐊</div>
         <div
           className="card-title"
@@ -24,7 +23,6 @@ const Card = ({ card = {}, onClick, small, disabled, isBack }) => {
         >
           ViraVolta
         </div>
-        <div className="card-footer">Evely • Samily</div>
       </div>
     );
   }
